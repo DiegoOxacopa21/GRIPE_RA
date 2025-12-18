@@ -2,78 +2,96 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine.EventSystems;
-using UnityEngine.Video; // Necesario para Video
+using UnityEngine.Video;
+
+[System.Serializable]
+public struct CombinacionVirusAudio
+{
+    public int indiceH;
+    public int indiceN;
+    public AudioClip audioExplicativo;
+}
 
 public class Stage_Virus : StageBase
 {
-    [Header("--- REFERENCIAS VUFORIA (EXISTENTES) ---")]
-    [Tooltip("El Plane Finder que ya usas en la Fase A.")]
+    [Header("--- REFERENCIAS VUFORIA ---")]
     public GameObject vuforiaPlaneFinder;
-    [Tooltip("El Anchor Stage (padre del virus) que ya usas.")]
     public GameObject midAirStageAnchor;
     public GameObject panelInstruccionMidAir;
 
-    [Header("--- REFERENCIAS UI FASE A (Anatomía) ---")]
+    [Header("--- FASE A: ESTRUCTURA (Slider) ---")]
     public GameObject panelSliderAnatomia;
     public Slider sliderAnatomia;
     public TextMeshProUGUI textoNombreParte;
     public GameObject botonAnalizarTipos;
+    public AudioClip audioInicioEstructura;
+    public AudioClip audioFinalSlider;
+    public AudioClip sfxBotonAparece;
 
-    [Header("--- REFERENCIAS UI FASE B (Tipos) ---")]
+    [Header("--- MODELO UNIFICADO (Importante) ---")]
+    [Tooltip("Arrastra aquí el objeto padre 'viruspartes'")]
+    public Transform contenedorModeloVirus;
+    [Tooltip("Arrastra aquí los hijos en orden: ARN, Capside, Envoltura, etc.")]
+    public GameObject[] partesDelVirus;
+    public float velocidadRotacion = 0.4f;
+    public GameObject[] etiquetasFlotantes;
+
+    [Header("--- FASE B: TIPOS ---")]
     public GameObject panelFaseTipos;
     public TextMeshProUGUI textoCombinacionVirus;
+    public GameObject botonConfirmarTipo;
+    public List<CombinacionVirusAudio> listaCombinaciones;
 
-    [Header("--- MODELO 3D Y RENDERERS ---")]
-    public Transform modeloParaRotar;
-    public float velocidadRotacion = 0.4f;
-    public GameObject[] partesDelVirus;
-    public GameObject[] etiquetasFlotantes;
+    [Header("--- RENDERERS PARA COLOR (Fase B) ---")]
     public Renderer rendererPicosH;
     public Renderer rendererPicosN;
-
-    [Header("--- CONFIGURACIÓN COLORES FASE B ---")]
     public Color[] coloresH;
     public Color[] coloresN;
 
-    [Header("--- AUDIOS ---")]
+    [Header("--- AUDIOS GENERALES ---")]
     public AudioClip audioLoopEscaneo;
     public AudioClip audioAlPosicionar;
     public AudioClip audioCambioTipo;
     public AudioClip audioIntroFaseB;
-    public AudioClip audioH1N1Encontrado;
 
-    [Header("--- AUDIOS FASE A ---")]
+    [Header("--- AUDIOS FASE A (Partes) ---")]
     public AudioClip[] audiosExplicativos;
     public AudioClip audioFaseCompletada;
 
     [Header("--- FASE C: INFECCIÓN ---")]
     public GameObject prefabVirusEnemigo;
-    public GameObject panelAlerta;
+    public GameObject panelContenedorErrores;
+    public Image[] imagenesErrores;
     public float radioSpawn = 1.5f;
     public int cantidadTotalParaColapso = 20;
 
     [Header("--- AUDIOS FASE C ---")]
     public AudioClip audioAlertaMultiplicacion;
-    public AudioClip audioFalloSistema;
+    public AudioClip audioMusicaFondoTension;
     public AudioClip audioImpactoPantalla;
+    public AudioClip audioFalloSistema;
 
-    [Header("--- FASE D: FINAL EXPLICATIVO (NUEVO) ---")]
-    [Tooltip("Prefab del TV/Pantalla con VideoPlayer y scripts Billboard/Arrastrar.")]
+    [Header("--- FASE D: FINAL ---")]
+    public AudioClip audioVozFinal;
     public GameObject prefabVideoFinal;
-    [Tooltip("Prefab del Panel 3D de info con scripts Billboard/Arrastrar.")]
-    public GameObject prefabPanelInfoFinal;
+    public GameObject panelUIFinalizar;
 
     // Variables internas
     private int pasoAnterior = -1;
     private bool posicionamientoConfirmado = false;
     private int indiceH = 1;
     private int indiceN = 1;
-    private bool faseBCompletada = false;
 
     // Variables Control Fase D
     private bool enFaseFinal = false;
     private int contadorSpawnsFaseD = 0;
+
+    // [CORRECCIÓN] Variable para guardar la referencia del video clonado
+    private GameObject videoInstanciado;
+
+    public static bool SePuedenExplotarVirus = false;
 
     // ---------------------------------------------------------
     // INICIO
@@ -81,19 +99,29 @@ public class Stage_Virus : StageBase
     public override void InitStage()
     {
         base.InitStage();
+        SePuedenExplotarVirus = false;
 
-        // Limpiezas
+        // Limpiezas UI
         if (panelFaseTipos != null) panelFaseTipos.SetActive(false);
-        if (panelAlerta != null) panelAlerta.SetActive(false);
-        enFaseFinal = false;
-        contadorSpawnsFaseD = 0;
-
-        // Setup Fase A
+        if (panelContenedorErrores != null) panelContenedorErrores.SetActive(false);
+        foreach (var img in imagenesErrores) if (img) img.gameObject.SetActive(false);
+        if (panelUIFinalizar != null) panelUIFinalizar.SetActive(false);
         if (panelSliderAnatomia != null) panelSliderAnatomia.SetActive(false);
-        if (vuforiaPlaneFinder != null) vuforiaPlaneFinder.SetActive(true);
         if (botonAnalizarTipos != null) botonAnalizarTipos.SetActive(false);
 
+        // Limpieza Vuforia
+        if (vuforiaPlaneFinder != null) vuforiaPlaneFinder.SetActive(false);
+        if (panelInstruccionMidAir != null) panelInstruccionMidAir.SetActive(false);
+
+        enFaseFinal = false;
+        contadorSpawnsFaseD = 0;
+        videoInstanciado = null; // Resetear referencia
+
+        // --- LÓGICA DE MODELO RESTAURADA ---
+        if (contenedorModeloVirus != null) contenedorModeloVirus.gameObject.SetActive(true);
         ActualizarVisualesFaseA(0);
+
+        // Rutina de inicio
         StartCoroutine(RutinaEsperarAudioIntro());
     }
 
@@ -104,14 +132,27 @@ public class Stage_Virus : StageBase
     }
 
     // ---------------------------------------------------------
-    // LÓGICA FASE A (Anatomía)
+    // FASE A: ESTRUCTURA
     // ---------------------------------------------------------
     private IEnumerator RutinaEsperarAudioIntro()
     {
-        if (audioAlIniciar != null) yield return new WaitForSeconds(audioAlIniciar.length - 0.5f);
+        if (gameManager.sfxSource != null) gameManager.sfxSource.loop = false;
+
+        if (audioInicioEstructura != null)
+        {
+            gameManager.ReproducirSFX(audioInicioEstructura);
+            yield return new WaitForSeconds(audioInicioEstructura.length);
+        }
+        else if (audioAlIniciar != null)
+        {
+            yield return new WaitForSeconds(audioAlIniciar.length - 0.5f);
+        }
+
         if (!posicionamientoConfirmado)
         {
+            if (vuforiaPlaneFinder != null) vuforiaPlaneFinder.SetActive(true);
             if (panelInstruccionMidAir != null) MostrarPanelPulsante(panelInstruccionMidAir);
+
             if (audioLoopEscaneo != null && gameManager.sfxSource != null)
             {
                 gameManager.sfxSource.clip = audioLoopEscaneo;
@@ -121,24 +162,31 @@ public class Stage_Virus : StageBase
         }
     }
 
-    // Esta función se llama en Fase A al confirmar posición
     public void ConfirmarPosicionamiento()
     {
-        if (enFaseFinal) return; // Si estamos en el final, ignoramos este botón
+        if (enFaseFinal) return;
 
         posicionamientoConfirmado = true;
+
         if (vuforiaPlaneFinder != null) vuforiaPlaneFinder.SetActive(false);
         if (panelInstruccionMidAir != null) panelInstruccionMidAir.SetActive(false);
+
         if (gameManager.sfxSource != null) { gameManager.sfxSource.Stop(); gameManager.sfxSource.loop = false; }
         if (audioAlPosicionar != null) gameManager.ReproducirSFX(audioAlPosicionar);
 
         AlternarPanel(panelSliderAnatomia);
+
         if (sliderAnatomia != null)
         {
             sliderAnatomia.wholeNumbers = true;
-            sliderAnatomia.minValue = 0; sliderAnatomia.maxValue = 5; sliderAnatomia.value = 0;
+            sliderAnatomia.minValue = 0;
+            sliderAnatomia.maxValue = 5;
+            sliderAnatomia.value = 0;
             sliderAnatomia.onValueChanged.AddListener(OnSliderCambio);
         }
+
+        if (contenedorModeloVirus != null) contenedorModeloVirus.gameObject.SetActive(true);
+        ActualizarVisualesFaseA(0);
     }
 
     public void OnSliderCambio(float valor)
@@ -146,10 +194,10 @@ public class Stage_Virus : StageBase
         int pasoActual = Mathf.RoundToInt(valor);
         if (pasoActual == pasoAnterior) return;
 
-        ReproducirSonidoInteraccion();
         ActualizarVisualesFaseA(pasoActual);
 
         if (gameManager.sfxSource != null) gameManager.sfxSource.Stop();
+
         if (pasoActual > 0 && audiosExplicativos.Length > pasoActual - 1)
             gameManager.ReproducirSFX(audiosExplicativos[pasoActual - 1]);
 
@@ -158,10 +206,16 @@ public class Stage_Virus : StageBase
             if (botonAnalizarTipos != null && !botonAnalizarTipos.activeSelf)
             {
                 botonAnalizarTipos.SetActive(true);
-                gameManager.ReproducirSFX(audioFaseCompletada);
+                if (audioFinalSlider != null) gameManager.ReproducirSFX(audioFinalSlider);
+                else if (audioFaseCompletada != null) gameManager.ReproducirSFX(audioFaseCompletada);
+
+                if (sfxBotonAparece != null) gameManager.sfxSource.PlayOneShot(sfxBotonAparece);
             }
         }
-        else { if (botonAnalizarTipos != null) botonAnalizarTipos.SetActive(false); }
+        else
+        {
+            if (botonAnalizarTipos != null) botonAnalizarTipos.SetActive(false);
+        }
         pasoAnterior = pasoActual;
     }
 
@@ -170,10 +224,12 @@ public class Stage_Virus : StageBase
         for (int i = 0; i < partesDelVirus.Length; i++)
         {
             if (partesDelVirus[i] != null) partesDelVirus[i].SetActive(i < paso);
+
             bool etiquetaActiva = (i == (paso - 1) && paso > 0);
             if (etiquetasFlotantes != null && i < etiquetasFlotantes.Length && etiquetasFlotantes[i] != null)
                 etiquetasFlotantes[i].SetActive(etiquetaActiva);
         }
+
         if (textoNombreParte != null)
         {
             switch (paso)
@@ -189,34 +245,50 @@ public class Stage_Virus : StageBase
     }
 
     // ---------------------------------------------------------
-    // LÓGICA FASE B (Tipos)
+    // FASE B: TIPOS
     // ---------------------------------------------------------
     public void IniciarFaseB()
+    {
+        StartCoroutine(RutinaInicioFaseB());
+    }
+
+    private IEnumerator RutinaInicioFaseB()
     {
         if (panelSliderAnatomia != null) panelSliderAnatomia.SetActive(false);
         if (botonAnalizarTipos != null) botonAnalizarTipos.SetActive(false);
         foreach (var etiqueta in etiquetasFlotantes) if (etiqueta) etiqueta.SetActive(false);
+
+        if (contenedorModeloVirus != null) contenedorModeloVirus.gameObject.SetActive(true);
+        foreach (var parte in partesDelVirus)
+        {
+            if (parte != null) parte.SetActive(true);
+        }
+
+        if (audioIntroFaseB != null)
+        {
+            gameManager.sfxSource.loop = false;
+            gameManager.ReproducirSFX(audioIntroFaseB);
+            yield return new WaitForSeconds(audioIntroFaseB.length);
+        }
+
         if (panelFaseTipos != null) AlternarPanel(panelFaseTipos);
 
         indiceH = 2; indiceN = 1;
         ActualizarVisualesFaseB();
-        if (audioIntroFaseB != null) gameManager.ReproducirSFX(audioIntroFaseB);
     }
 
     public void CambiarH()
     {
-        if (faseBCompletada) return;
         indiceH++; if (indiceH >= coloresH.Length) indiceH = 0;
-        if (audioCambioTipo != null) gameManager.sfxSource.PlayOneShot(audioCambioTipo);
-        ActualizarVisualesFaseB(); VerificarVictoria();
+        ActualizarVisualesFaseB();
+        ChequearAudioCombinacion();
     }
 
     public void CambiarN()
     {
-        if (faseBCompletada) return;
         indiceN++; if (indiceN >= coloresN.Length) indiceN = 0;
-        if (audioCambioTipo != null) gameManager.sfxSource.PlayOneShot(audioCambioTipo);
-        ActualizarVisualesFaseB(); VerificarVictoria();
+        ActualizarVisualesFaseB();
+        ChequearAudioCombinacion();
     }
 
     private void ActualizarVisualesFaseB()
@@ -224,44 +296,123 @@ public class Stage_Virus : StageBase
         if (rendererPicosH != null && coloresH.Length > 0) rendererPicosH.material.color = coloresH[indiceH];
         if (rendererPicosN != null && coloresN.Length > 0) rendererPicosN.material.color = coloresN[indiceN];
         if (textoCombinacionVirus != null) textoCombinacionVirus.text = $"H{indiceH + 1}N{indiceN + 1}";
+
+        if (audioCambioTipo != null) gameManager.sfxSource.PlayOneShot(audioCambioTipo);
     }
 
-    private void VerificarVictoria()
+    private void ChequearAudioCombinacion()
     {
-        if (indiceH == 0 && indiceN == 0) // H1N1
+        foreach (var combo in listaCombinaciones)
         {
-            faseBCompletada = true;
-            if (audioH1N1Encontrado != null) gameManager.ReproducirSFX(audioH1N1Encontrado);
-            Invoke("IniciarFaseC", 4f);
+            if (combo.indiceH == indiceH && combo.indiceN == indiceN)
+            {
+                if (combo.audioExplicativo != null)
+                {
+                    gameManager.sfxSource.Stop();
+                    gameManager.ReproducirSFX(combo.audioExplicativo);
+                }
+                return;
+            }
         }
     }
 
+    public void ConfirmarSeleccionTipo()
+    {
+        IniciarFaseC();
+    }
+
     // ---------------------------------------------------------
-    // LÓGICA FASE C (Infección)
+    // FASE C: INFECCIÓN
     // ---------------------------------------------------------
     public void IniciarFaseC()
     {
         if (panelFaseTipos != null) panelFaseTipos.SetActive(false);
         if (textoCombinacionVirus != null) textoCombinacionVirus.gameObject.SetActive(false);
-        if (modeloParaRotar != null) modeloParaRotar.gameObject.SetActive(false);
-        StartCoroutine(RutinaOleadaInfecciosa());
+        if (contenedorModeloVirus != null) contenedorModeloVirus.gameObject.SetActive(false);
+
+        StartCoroutine(RutinaFaseC_Completa());
     }
 
-    private IEnumerator RutinaOleadaInfecciosa()
+    private IEnumerator RutinaFaseC_Completa()
     {
-        if (audioAlertaMultiplicacion != null) gameManager.ReproducirSFX(audioAlertaMultiplicacion);
+        SePuedenExplotarVirus = false;
+        if (audioAlertaMultiplicacion != null)
+        {
+            gameManager.sfxSource.loop = false;
+            gameManager.ReproducirSFX(audioAlertaMultiplicacion);
+        }
+
         int virusGenerados = 0;
-        float tiempoEntreSpawns = 2.5f;
+        float tiempoInicio = Time.time;
+        float duracionCharla = audioAlertaMultiplicacion != null ? audioAlertaMultiplicacion.length : 3f;
+
+        while (Time.time < tiempoInicio + duracionCharla)
+        {
+            SpawnearEnemigo();
+            virusGenerados++;
+            yield return new WaitForSeconds(0.8f);
+        }
+
+        SePuedenExplotarVirus = true;
+        UIManager.Instance?.Log("¡Toca los virus!");
+
+        if (audioMusicaFondoTension != null)
+        {
+            gameManager.sfxSource.clip = audioMusicaFondoTension;
+            gameManager.sfxSource.loop = true;
+            gameManager.sfxSource.volume = 0.4f;
+            gameManager.sfxSource.Play();
+        }
+
+        StartCoroutine(RutinaMostrarErroresPantalla());
 
         while (virusGenerados < cantidadTotalParaColapso)
         {
             SpawnearEnemigo();
             virusGenerados++;
-            tiempoEntreSpawns *= 0.95f;
-            if (tiempoEntreSpawns < 0.4f) tiempoEntreSpawns = 0.4f;
-            yield return new WaitForSeconds(tiempoEntreSpawns);
+            yield return new WaitForSeconds(Mathf.Max(0.5f, 1.5f - (virusGenerados * 0.05f)));
         }
-        IniciarAtaqueFinal();
+
+        yield return new WaitForSeconds(4f);
+
+        if (gameManager.sfxSource != null) gameManager.sfxSource.Stop();
+
+        SePuedenExplotarVirus = false;
+        if (audioFalloSistema != null)
+        {
+            gameManager.sfxSource.loop = false;
+            gameManager.ReproducirSFX(audioFalloSistema);
+            yield return new WaitForSeconds(audioFalloSistema.length);
+        }
+        else
+        {
+            yield return new WaitForSeconds(2f);
+        }
+
+        IniciarAtaqueFinalMasivo();
+        yield return new WaitForSeconds(2.0f);
+        PrepararFaseDFinal();
+    }
+
+    private IEnumerator RutinaMostrarErroresPantalla()
+    {
+        if (panelContenedorErrores != null) panelContenedorErrores.SetActive(true);
+
+        foreach (var img in imagenesErrores)
+        {
+            if (img != null)
+            {
+                yield return new WaitForSeconds(1.5f);
+                img.gameObject.SetActive(true);
+                if (audioImpactoPantalla != null) gameManager.sfxSource.PlayOneShot(audioImpactoPantalla);
+
+                Vector3 escalaBase = img.transform.localScale;
+                img.transform.localScale = escalaBase * 1.3f;
+                float t = 0;
+                while (t < 0.2f) { t += Time.deltaTime; img.transform.localScale = Vector3.Lerp(escalaBase * 1.3f, escalaBase, t / 0.2f); yield return null; }
+                img.transform.localScale = escalaBase;
+            }
+        }
     }
 
     private void SpawnearEnemigo()
@@ -269,6 +420,7 @@ public class Stage_Virus : StageBase
         if (prefabVirusEnemigo == null || Camera.main == null) return;
         Vector3 posicionRandom = Random.onUnitSphere * radioSpawn;
         Vector3 posicionSpawn = Camera.main.transform.position + posicionRandom;
+
         GameObject nuevoVirus = Instantiate(prefabVirusEnemigo, posicionSpawn, Quaternion.identity);
         Stage_Virus_Enemy scriptEnemy = nuevoVirus.GetComponent<Stage_Virus_Enemy>();
         if (scriptEnemy != null)
@@ -279,113 +431,124 @@ public class Stage_Virus : StageBase
         }
     }
 
-    private void IniciarAtaqueFinal()
+    private void IniciarAtaqueFinalMasivo()
     {
-        UIManager.Instance?.Log("¡COLAPSO! ATAQUE MASIVO.");
-        if (audioFalloSistema != null) { gameManager.sfxSource.Stop(); gameManager.ReproducirSFX(audioFalloSistema); }
         GameObject[] enemigos = GameObject.FindGameObjectsWithTag("Enemigo");
-        foreach (GameObject enemigo in enemigos)
+        foreach (GameObject e in enemigos)
         {
-            Stage_Virus_Enemy script = enemigo.GetComponent<Stage_Virus_Enemy>();
-            if (script != null) script.IniciarAtaqueKamikaze();
+            if (e != null)
+            {
+                var script = e.GetComponent<Stage_Virus_Enemy>();
+                if (script) script.IniciarAtaqueKamikaze();
+                else Destroy(e, 0.5f);
+            }
         }
-        Invoke("EfectoImpactoFinal", 1.5f);
-    }
-
-    private void EfectoImpactoFinal()
-    {
-        if (audioImpactoPantalla != null) gameManager.ReproducirSFX(audioImpactoPantalla);
-        if (panelAlerta != null) MostrarPanelPulsante(panelAlerta);
-
-        // Limpiar enemigos y preparar final
-        GameObject[] enemigos = GameObject.FindGameObjectsWithTag("Enemigo");
-        foreach (GameObject e in enemigos) Destroy(e);
-
-        Invoke("PrepararFaseDFinal", 2.5f);
     }
 
     // ---------------------------------------------------------
-    // LÓGICA FASE D: GESTOR DE SPAWNEO (NUEVO)
+    // FASE D: FINAL
     // ---------------------------------------------------------
     private void PrepararFaseDFinal()
     {
-        // 1. Limpieza
-        if (panelAlerta != null) panelAlerta.SetActive(false);
+        if (panelContenedorErrores != null) panelContenedorErrores.SetActive(false);
+        GameObject[] enemigosRestantes = GameObject.FindGameObjectsWithTag("Enemigo");
+        foreach (GameObject e in enemigosRestantes) Destroy(e);
+
+        StartCoroutine(RutinaAudioYMidAirFinal());
+    }
+
+    private IEnumerator RutinaAudioYMidAirFinal()
+    {
+        if (audioVozFinal != null)
+        {
+            gameManager.sfxSource.loop = false;
+            gameManager.ReproducirSFX(audioVozFinal);
+            yield return new WaitForSeconds(audioVozFinal.length);
+        }
+
         enFaseFinal = true;
         contadorSpawnsFaseD = 0;
 
-        // 2. IMPORTANTE: Aseguramos que el MidAirStage (el virus original) esté oculto
-        // pero necesitamos el objeto "padre" activo para saber la posición. 
-        // Como 'modeloParaRotar' es hijo, ya lo desactivamos en Fase C, así que el Anchor está invisible pero funcional.
-
-        // 3. Reactivar el Plane Finder existente
         if (vuforiaPlaneFinder != null)
         {
             vuforiaPlaneFinder.SetActive(true);
-            UIManager.Instance?.Log("Toque 1: Desplegar Video. Toque 2: Desplegar Info.");
+            UIManager.Instance?.Log("Toca una superficie para finalizar.");
             if (panelInstruccionMidAir != null) MostrarPanelPulsante(panelInstruccionMidAir);
         }
     }
 
-    // ¡ASIGNA ESTA FUNCIÓN AL EVENTO 'ON CONTENT PLACED' DEL PLANE FINDER!
+    // --- CORRECCIÓN AQUÍ: Guardar la referencia al instanciar ---
     public void OnFaseDFinal_SpawnContent()
     {
-        // Si no estamos en la fase final, el Plane Finder está actuando para la Fase A, así que no hacemos nada aquí.
-        if (!enFaseFinal) return;
-
-        // Si el anchor es null, no sabemos donde ponerlo
-        if (midAirStageAnchor == null) return;
-
-        // Obtenemos la posición donde Vuforia acaba de mover el cursor (Anchor)
-        Vector3 posicionSpawn = midAirStageAnchor.transform.position;
-        Quaternion rotacionSpawn = Quaternion.identity;
-        // Nota: La rotación la manejará el script Billboard del prefab, así que identity está bien.
+        if (!enFaseFinal || midAirStageAnchor == null) return;
 
         if (contadorSpawnsFaseD == 0)
         {
-            // TOQUE 1: VIDEO
+            Vector3 posicionSpawn = midAirStageAnchor.transform.position;
+            Quaternion rotacionSpawn = Quaternion.identity;
+
             if (prefabVideoFinal != null)
             {
-                Instantiate(prefabVideoFinal, posicionSpawn, rotacionSpawn);
-                if (audioLoopEscaneo != null && gameManager.sfxSource != null) gameManager.sfxSource.Stop();
-                UIManager.Instance?.Log("Video desplegado. Toca otra vez para Info.");
-            }
-        }
-        else if (contadorSpawnsFaseD == 1)
-        {
-            // TOQUE 2: PANEL INFO
-            if (prefabPanelInfoFinal != null)
-            {
-                Instantiate(prefabPanelInfoFinal, posicionSpawn, rotacionSpawn);
-                UIManager.Instance?.Log("Info desplegada. Fin de Spawneo.");
+                // ¡IMPORTANTE! Guardamos el clon creado en la variable videoInstanciado
+                videoInstanciado = Instantiate(prefabVideoFinal, posicionSpawn, rotacionSpawn);
             }
 
-            // DESACTIVAR EL FINDER para que no salgan más cosas
+            if (panelUIFinalizar != null) panelUIFinalizar.SetActive(true);
+
+            UIManager.Instance?.Log("Video desplegado.");
+
             if (vuforiaPlaneFinder != null) vuforiaPlaneFinder.SetActive(false);
             if (panelInstruccionMidAir != null) panelInstruccionMidAir.SetActive(false);
-        }
 
-        contadorSpawnsFaseD++;
+            contadorSpawnsFaseD++;
+        }
     }
 
-    // Helpers
+    // --- CORRECCIÓN FINAL: Limpieza Correcta ---
+    public void FinalizarEtapaCompleta()
+    {
+        Debug.Log("Etapa Virus Finalizada");
+
+        // 1. Destruimos el video que instanciamos
+        if (videoInstanciado != null) Destroy(videoInstanciado);
+
+        // 2. Desactivamos el panel final UI (no lo destruimos para no romper referencias si reinicias)
+        if (panelUIFinalizar != null) panelUIFinalizar.SetActive(false);
+
+        // 3. Avisamos al GameManager
+        FinishStage();
+    }
+
+    // Sobreescribimos EndStage por seguridad para limpiar si el juego fuerza el cierre
+    public override void EndStage()
+    {
+        if (videoInstanciado != null) Destroy(videoInstanciado);
+        if (panelUIFinalizar != null) panelUIFinalizar.SetActive(false);
+        base.EndStage();
+    }
+
+    // ---------------------------------------------------------
+    // HELPERS & ROTACIÓN
+    // ---------------------------------------------------------
     private void ManejarRotacion()
     {
         if (EsToqueEnUI()) return;
+        if (contenedorModeloVirus == null) return;
+
         if (Input.touchCount > 0)
         {
             Touch touch = Input.GetTouch(0);
             if (touch.phase == TouchPhase.Moved)
             {
                 float rotacionX = -touch.deltaPosition.x * velocidadRotacion;
-                if (modeloParaRotar != null) modeloParaRotar.Rotate(Vector3.up, rotacionX, Space.World);
+                contenedorModeloVirus.Rotate(Vector3.up, rotacionX, Space.World);
             }
         }
 #if UNITY_EDITOR
         if (Input.GetMouseButton(0))
         {
             float rotacionX = -Input.GetAxis("Mouse X") * velocidadRotacion * 20f;
-            if (modeloParaRotar != null) modeloParaRotar.Rotate(Vector3.up, rotacionX, Space.World);
+            contenedorModeloVirus.Rotate(Vector3.up, rotacionX, Space.World);
         }
 #endif
     }

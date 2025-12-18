@@ -9,11 +9,10 @@ public class Stage_Virus_Enemy : MonoBehaviour
     [Header("Configuración")]
     public float velocidadAtaque = 5f;
 
-   
     // Variables para controlar la intensidad de animación
-    private float velocidadRotacion = 30f; // Grados por segundo (Lento y constante)
-    private float frecuenciaLatido = 3f;   // Veces por segundo (Más lento, tipo respiración)
-    private float fuerzaLatido = 0.2f;     // 20% del tamaño original (Proporcional)
+    private float velocidadRotacion = 30f; // Grados por segundo
+    private float frecuenciaLatido = 3f;   // Veces por segundo
+    private float fuerzaLatido = 0.2f;     // 20% del tamaño original
 
     public AudioClip audioMuerte;
 
@@ -22,7 +21,7 @@ public class Stage_Virus_Enemy : MonoBehaviour
     private Vector3 escalaOriginal;
     private int tipoAnimacion; // 0=Nada, 1=Rotar, 2=Latir, 3=Vibrar
 
-    // Referencia al GameManager para reproducir sonidos sin AudioSource propio
+    // Referencia al GameManager
     private GameManager gameManager;
 
     void Start()
@@ -31,7 +30,6 @@ public class Stage_Virus_Enemy : MonoBehaviour
         escalaOriginal = transform.localScale;
 
         // 1. Decidir animación aleatoria al nacer
-        // Tipos: 0=Quieto, 1=Rotar, 2=Latir(Escala), 3=Ambos
         tipoAnimacion = Random.Range(0, 4);
 
         // 2. Orientarse hacia el jugador
@@ -39,7 +37,6 @@ public class Stage_Virus_Enemy : MonoBehaviour
             transform.LookAt(Camera.main.transform);
     }
 
-    // Método llamado por Stage_Virus al crear este clon
     public void ConfigurarColores(Color colorH, Color colorN)
     {
         if (rendererH != null) rendererH.material.color = colorH;
@@ -60,21 +57,16 @@ public class Stage_Virus_Enemy : MonoBehaviour
 
     void ComportamientoIdle()
     {
-        // 1. ROTAR (Suave)
+        // 1. ROTAR
         if (tipoAnimacion == 1 || tipoAnimacion == 3)
         {
-            // Rotamos suavemente en varios ejes para que se vea orgánico
-            transform.Rotate(new Vector3(10, 20, 5) * Time.deltaTime * 0.5f);
+            transform.Rotate(new Vector3(10, 20, 5) * Time.deltaTime * 1.2f);
         }
 
-        // 2. LATIR / VIBRAR (Proporcional al tamaño de 10cm)
+        // 2. LATIR / VIBRAR
         if (tipoAnimacion == 2 || tipoAnimacion == 3)
         {
-            // Usamos Seno para un movimiento de "respiración" suave (-1 a 1)
             float factor = Mathf.Sin(Time.time * frecuenciaLatido) * fuerzaLatido;
-
-            // Fórmula Clave: Tamaño = Original * (1 + porcentaje)
-            // Esto asegura que si mide 10cm, crezca a 12cm, no a 1 metro.
             transform.localScale = escalaOriginal * (1f + factor);
         }
     }
@@ -85,29 +77,42 @@ public class Stage_Virus_Enemy : MonoBehaviour
         {
             Vector3 direccion = Camera.main.transform.position - transform.position;
 
-            // Movemos al enemigo
+            // Mover al enemigo
             transform.position += direccion.normalized * velocidadAtaque * Time.deltaTime;
 
-            // Distancia de impacto ajustada a tu escala (10cm = 0.1f)
-            // Si el virus está a 15cm de la cámara, cuenta como impacto.
+            // Distancia de impacto (Kamikaze exitoso contra el jugador)
             if (Vector3.Distance(transform.position, Camera.main.transform.position) < 0.15f)
             {
+                // Aquí podrías restar vida al jugador antes de destruir
                 Destroy(gameObject);
             }
         }
     }
 
-    // Detectar clic del usuario
+    // ---------------------------------------------------------
+    //  SECCIÓN MODIFICADA: INTERACCIÓN DEL JUGADOR
+    // ---------------------------------------------------------
     private void OnMouseDown()
     {
-        if (estaAtacando) return; // Opcional: ¿Se pueden matar mientras atacan?
+        // 1. VALIDACIÓN MAESTRA:
+        // Consultamos al script estático Stage_Virus si tenemos permiso para interactuar.
+        // Si es 'false' (estamos en diálogo o pausa), ignoramos el clic completamente.
+        if (!Stage_Virus.SePuedenExplotarVirus) return;
 
-        // Reproducir sonido de muerte a través del GameManager
+        // 2. Lógica original: Si está atacando, ¿es inmortal?
+        // (Tal como lo tenías: si está atacando, return. Si quieres poder salvarte, borra esta línea)
+        if (estaAtacando) return;
+
+        // 3. Ejecutar Muerte del Virus
+
+        // Sonido
         if (gameManager != null && audioMuerte != null)
             gameManager.ReproducirSFX(audioMuerte);
 
-        // Efecto de partículas aquí si quisieras
+        // Partículas (Opcional: Si tienes un prefab de explosión, instáncialo aquí)
+        // Instantiate(prefabExplosion, transform.position, Quaternion.identity);
 
+        // Destruir objeto
         Destroy(gameObject);
     }
 
