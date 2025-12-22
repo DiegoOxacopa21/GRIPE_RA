@@ -4598,6 +4598,26 @@ PrefabInstance:
       propertyPath: m_Name
       value: Simulacion Maqueta 2
       objectReference: {fileID: 0}
+    - target: {fileID: 7903832487621782464, guid: f423165d0cb4a8a409a0e6fb6e1eaa24, type: 3}
+      propertyPath: maxNPCs
+      value: 12
+      objectReference: {fileID: 0}
+    - target: {fileID: 7903832487621782464, guid: f423165d0cb4a8a409a0e6fb6e1eaa24, type: 3}
+      propertyPath: modelosDisponibles.Array.data[0]
+      value: 
+      objectReference: {fileID: 3952448604568320635, guid: d5da787185f5cde4394d3d1542b092dc, type: 3}
+    - target: {fileID: 7903832487621782464, guid: f423165d0cb4a8a409a0e6fb6e1eaa24, type: 3}
+      propertyPath: modelosDisponibles.Array.data[1]
+      value: 
+      objectReference: {fileID: 8809498142944267495, guid: 5062212039ea4a84293daa4ab0ccbb24, type: 3}
+    - target: {fileID: 7903832487621782464, guid: f423165d0cb4a8a409a0e6fb6e1eaa24, type: 3}
+      propertyPath: modelosDisponibles.Array.data[2]
+      value: 
+      objectReference: {fileID: 3403420427016905818, guid: dadaf9a0c7d2a2e45970fec0bfe97574, type: 3}
+    - target: {fileID: 7903832487621782464, guid: f423165d0cb4a8a409a0e6fb6e1eaa24, type: 3}
+      propertyPath: modelosDisponibles.Array.data[3]
+      value: 
+      objectReference: {fileID: 6362559259478400728, guid: 3ab1dfb318ec86542b5ea2b0ce7bc35d, type: 3}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f423165d0cb4a8a409a0e6fb6e1eaa24, type: 3}
 --- !u!4 &1589847497 stripped
@@ -6092,7 +6112,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5911897608787629707, guid: 6020b783ff0f71849b56479d5d0e92c1, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: -669
+      value: -13
       objectReference: {fileID: 0}
     - target: {fileID: 5911897608787629707, guid: 6020b783ff0f71849b56479d5d0e92c1, type: 3}
       propertyPath: m_AnchoredPosition.y

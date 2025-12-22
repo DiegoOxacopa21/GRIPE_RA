@@ -4,6 +4,10 @@ public class NPCModelLoader : MonoBehaviour
 {
     public Transform modelParent;
 
+    [Header("Ajustes de Escala")]
+    [Tooltip("Déjalo en 1 para usar la escala exacta del Prefab. Cámbialo (ej. 0.1) si necesitas forzar un tamaño distinto.")]
+    public float escalaGlobal = 1.0f;
+
     GameObject currentModel;
     Animator modelAnimator;
     Renderer[] modelRenderers;
@@ -23,7 +27,11 @@ public class NPCModelLoader : MonoBehaviour
         currentModel = Instantiate(modelPrefab, modelParent);
         currentModel.transform.localPosition = Vector3.zero;
         currentModel.transform.localRotation = Quaternion.identity;
-        currentModel.transform.localScale = Vector3.one;
+
+        // --- CAMBIO CLAVE ---
+        // Tomamos la escala original del Prefab y la multiplicamos por tu variable (1 por defecto)
+        currentModel.transform.localScale = modelPrefab.transform.localScale * escalaGlobal;
+        // --------------------
 
         modelAnimator = currentModel.GetComponentInChildren<Animator>();
         modelRenderers = currentModel.GetComponentsInChildren<Renderer>();
