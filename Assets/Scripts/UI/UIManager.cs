@@ -12,8 +12,8 @@ public class UIManager : MonoBehaviour
 
 
     //TRANSICION ENTRE ETAPAS
-    [Header("UI TRANSICIÓN ENTRE ETAPAS")]
-    public GameObject panelTransicion; // Arrastra aquí tu Canvas/Panel de "Siguiente Etapa"
+    [Header("UI TRANSICIï¿½N ENTRE ETAPAS")]
+    public GameObject panelTransicion; // Arrastra aquï¿½ tu Canvas/Panel de "Siguiente Etapa"
 
     public AudioSource audioSource;
     // REFERENCIAS PARA LOS SONIDOS ABRIR Y CERRAR PANELES CANVA
@@ -64,7 +64,7 @@ public class UIManager : MonoBehaviour
         SceneManager.LoadSceneAsync("AprendeExplorando");
     }
 
-    // Método llamado por el botón 2
+    // Mï¿½todo llamado por el botï¿½n 2
     public void AbrirEscenaConoceTuCuerpo()
     {
         if (audioSource != null && abrir_escena != null)
@@ -72,7 +72,7 @@ public class UIManager : MonoBehaviour
             audioSource.PlayOneShot(abrir_escena);
         }
 
-        SceneManager.LoadSceneAsync("PRUEBAS");
+        SceneManager.LoadSceneAsync("DescubriendoTuCuerpo");
     }
 
     public void AbrirEscenaInicio()
@@ -86,7 +86,7 @@ public class UIManager : MonoBehaviour
 
     // ACTIVAR/DESACTIVAR PANELES CANVA
 
-    // Función que alterna el estado activo de un GameObject y reproduce sonidos
+    // Funciï¿½n que alterna el estado activo de un GameObject y reproduce sonidos
     public void ActivarDesactivarPanelCanva(GameObject canvasObject)
     {
         if (canvasObject == null || audioSource == null) return;
@@ -106,10 +106,10 @@ public class UIManager : MonoBehaviour
     {
         if (canvasObject == null) return;
 
-        // Evita reiniciar el efecto si ya está activo
+        // Evita reiniciar el efecto si ya estï¿½ activo
         if (canvasObject.activeSelf) return;
 
-        // 1. Activación
+        // 1. Activaciï¿½n
         canvasObject.SetActive(true);
 
         // 2. Inicio del Efecto Temporizado (Corrutina)
@@ -132,7 +132,7 @@ public class UIManager : MonoBehaviour
         float tiempoInicio = Time.time;
         float tiempoFin = tiempoInicio + 4f;
 
-        // Bucle de animación que dura 3 segundos
+        // Bucle de animaciï¿½n que dura 3 segundos
         while (Time.time < tiempoFin)
         {
             // Calcula un valor 't' que oscila entre 0 y 1 de forma suave (efecto pulsante)
@@ -144,7 +144,7 @@ public class UIManager : MonoBehaviour
             yield return null; // Espera al siguiente frame
         }
 
-        // 3. Desactivación Final
+        // 3. Desactivaciï¿½n Final
         // Asegura que la escala quede normal antes de desactivar
         rectTransform.localScale = escalaNormal;
         targetObject.SetActive(false);
